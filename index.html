@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Content as Files, App as Conversation — A Practical Guide to the Claude Design Data Pattern</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Heebo:wght@300;400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1c2126;
+    --ink-soft: #4a545e;
+    --paper: #fcfcfa;
+    --line: #e3e2dc;
+    --accent: #1f5f6b;
+    --accent-soft: #e8f0f1;
+    --warn: #8a5a1e;
+    --warn-bg: #f6efe2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: 'Heebo', sans-serif; font-weight: 300; font-size: 17px; line-height: 1.65; }
+  main { max-width: 760px; margin: 0 auto; padding: 52px 28px 90px; }
+  header.doc-head { border-bottom: 3px solid var(--ink); padding-bottom: 24px; margin-bottom: 34px; }
+  .eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); font-weight: 500; margin-bottom: 10px; }
+  h1 { font-family: 'Frank Ruhl Libre', serif; font-weight: 900; font-size: 38px; line-height: 1.12; margin: 0 0 12px; }
+  .meta { font-size: 14px; color: var(--ink-soft); }
+  h2 { font-family: 'Frank Ruhl Libre', serif; font-weight: 700; font-size: 24px; margin: 44px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+  h2 .secnum { color: var(--accent); margin-right: 10px; }
+  p { margin: 0 0 13px; }
+  strong { font-weight: 500; }
+  code, .mono { font-family: 'IBM Plex Mono', monospace; font-size: 14px; background: #f1f1ec; padding: 1px 5px; border-radius: 3px; }
+  pre { font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; line-height: 1.55; background: #23282d; color: #e8eaec; padding: 18px 20px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; margin: 12px 0 20px; }
+  .prompt-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); font-weight: 500; margin: 16px 0 4px; }
+  .callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 12px 16px; border-radius: 0 6px 6px 0; margin: 18px 0; font-size: 15.5px; }
+  .warnbox { background: var(--warn-bg); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 0 6px 6px 0; margin: 18px 0; font-size: 15.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 12px 0 22px; }
+  th { text-align: left; font-weight: 700; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 2px solid var(--ink); padding: 8px 12px 8px 0; }
+  td { border-bottom: 1px solid var(--line); padding: 9px 12px 9px 0; vertical-align: top; }
+  ul { padding-left: 22px; margin: 0 0 14px; }
+  li { margin-bottom: 7px; }
+  @media (max-width: 560px) { h1 { font-size: 30px; } }
+  @media print { pre { white-space: pre-wrap; } body { font-size: 12pt; } }
+</style>
+</head>
+<body>
+<main>
+
+<header class="doc-head">
+  <div class="eyebrow">Practical guide</div>
+  <h1>Content as files, app as conversation</h1>
+  <div class="meta">Building content-driven tools in Claude Design: content in Markdown files, separate from code and design, managed by talking to Claude. July 2026.</div>
+</header>
+
+<p>Claude Design is known for creating designs and prototypes through conversation. This guide uses it differently: as a platform for small working apps whose <strong>content lives in plain Markdown files inside the project</strong>, while the app renders from those files. You maintain the tool by talking. Adding a record, rewriting twenty files, or asking "how many entries mention X" are chat messages, not code changes.</p>
+
+<p>The running example is a <strong>family recipe book</strong>: one curator, recipes that accumulate for years, browsed by the whole family. Swap "recipe" for your own entity and every step still holds.</p>
+
+<h2><span class="secnum">1</span>The pattern</h2>
+
+<p><strong>The app.</strong> An interactive UI that runs entirely in the viewer's browser. Each viewer's state (their progress, their filters) persists on their own device. No server, no deployment.</p>
+
+<p><strong>The content.</strong> A <span class="mono">/data</span> folder of Markdown files, one file per entity. Structured fields in YAML frontmatter, long text in body sections. The app reads and renders from these files; they are the single source of truth.</p>
+
+<p><strong>Claude as the content runtime.</strong> The project's chat panel has file access. Want the content changed? Say so, and Claude edits the files. Want to query it? Ask, and Claude answers by actually reading them.</p>
+
+<p>Why this separation pays:</p>
+<ul>
+  <li>Bulk operations become sentences: "add a vegetarian tag to every recipe without meat" is one message.</li>
+  <li>The content outlives the tool: Markdown exports, diffs, and migrates anywhere.</li>
+  <li>Content edits cannot break the app, and viewers cannot break the content: only the owner has the chat panel.</li>
+</ul>
+
+<h2><span class="secnum">2</span>Is your project a fit</h2>
+
+<p>Fits: content that accumulates and is worth keeping, read by many, curated by one; interactivity that is presentation logic (browsing, filtering, stepping, collecting answers).</p>
+
+<p>Does not fit:</p>
+<ul>
+  <li><strong>Tools that need a live model per user.</strong> A shared project is static; it cannot reason about a user's input during their session. A cookbook the family browses fits; a cooking assistant that answers questions at the stove does not. Decide this before you start.</li>
+  <li>Multiple writers, per-record permissions, live external data, real-time collaboration.</li>
+  <li>Anything where "the owner commits changes manually" is an unacceptable bottleneck.</li>
+</ul>
+
+<h2><span class="secnum">3</span>Step 0: set up the project</h2>
+
+<p>At the creation screen: pick a <strong>design system</strong> deliberately (it is set at creation and everything inherits it; built-in systems are the low-risk path), choose the <strong>Prototype</strong> template (you are building an app, not slides), and the strongest available model.</p>
+
+<h2><span class="secnum">4</span>Step 1: the first prompt is the architecture</h2>
+
+<p>The single most important habit in this guide: <strong>state the file architecture as an explicit requirement, ranked above the visuals.</strong> Left to itself, the model will hardcode your content into the app's code. It will look identical on screen and be worthless as a content system.</p>
+
+<div class="prompt-label">First prompt — adapt the recipes to your entities</div>
+<pre>Build "Family Table" — a living recipe book for our family's
+dishes, made to be browsed by the whole family. English UI.
+Use the design system for all visual decisions.
+
+Architecture requirement — this matters more than the visuals:
+all content must live in a /data folder as Markdown files, one
+file per recipe (/data/recipes/shakshuka.md etc.), each with
+YAML frontmatter (title, source, time-minutes, servings, tags)
+and body sections: ingredients, steps, and the story behind
+the dish. The app reads and renders from these files. They are
+the single source of truth, not hardcoded content.
+
+Create 3 placeholder recipes: a shakshuka, a weekday lentil
+soup, a honey cake.
+
+For now build only the recipe gallery: a card per recipe with
+title, source, and time. Clicking a card can be a stub. Keep
+it minimal — we'll build the recipe page next.</pre>
+
+<p>Three details earn their place: exact paths leave no room for interpretation, a few placeholders keep the first output small enough to inspect, and building one screen means any problem is one prompt deep.</p>
+
+<h2><span class="secnum">5</span>Step 2: verify before you continue</h2>
+
+<p>Do not react to the visuals first. Two checks in the chat:</p>
+
+<pre>List the files in the project</pre>
+<p>You should see your MD files as separate files in the folders you named. Missing? The model hardcoded. Say so plainly ("the content must live in separate MD files under /data, not inside the app code; restructure") and re-check.</p>
+
+<pre>Which file does the shakshuka card come from?</pre>
+<p>A specific answer ("data/recipes/shakshuka.md") proves the app actually reads from the files. Files can exist and still be decoration; this catches that.</p>
+
+<div class="callout">These two checks take one minute and are the difference between the pattern and its imitation. Everything after assumes they passed.</div>
+
+<h2><span class="secnum">6</span>Step 3: build views one prompt at a time</h2>
+
+<p>One screen or flow per prompt, inspecting between each. Two habits matter more than they sound:</p>
+
+<p><strong>Test behavior, not rendering.</strong> If viewer state should persist, type real answers and refresh mid-flow: they must survive. Use Back and confirm earlier inputs are still there.</p>
+
+<p><strong>Walk through with real content before building the next flow.</strong> Placeholders hide flow problems; one real run exposes redundant steps and wrong ordering while the files are still cheap to restructure.</p>
+
+<p>One boundary on "design later": deferring polish is right, but an element the user must <em>examine to proceed</em> (a photo being reviewed, a document being read) is function, not polish. If it is unreadable, fix it now.</p>
+
+<h2><span class="secnum">7</span>Step 4: manage content by talking</h2>
+
+<p>This layer is why the pattern is worth having, so drill it early. Run a real content operation and then verify the files changed (Step 2's checks again):</p>
+
+<div class="prompt-label">Bulk edits, as chat messages</div>
+<pre>In all files under /data/recipes/: add the tag "vegetarian"
+to every recipe whose ingredients contain no meat or fish.
+Keep everything else untouched.
+
+In all recipe files: empty the story section where it still
+holds placeholder text, but keep the section header as an
+empty slot. A recipe without a story should simply not show
+one — no heading, no gap.</pre>
+
+<p>Two working rules: <strong>empty sections, don't delete them</strong> (headers kept as empty slots preserve the schema; a renderer rule keeps the UI clean meanwhile), and <strong>let Claude edit even when hand-editing feels faster</strong> — one file by hand is quicker once, twenty consistently is where the pattern pays, and every chat edit re-verifies the write path. Queries work the same way: "how many recipes came from Grandma", "which files still have an empty story section".</p>
+
+<h2><span class="secnum">8</span>Step 5: test sharing early</h2>
+
+<p>If the tool is meant for others, test the share link now, not at the end: open it in a private window while logged out, then send it to someone outside your workspace — for a recipe book, that test writes itself. As the viewer, check that the app loads, that interactivity works, and that their state survives a refresh independently of yours.</p>
+
+<div class="warnbox">Documented sharing is organization-scoped; whether a link opens for people entirely outside your organization is something to test for your own case. If it fails, the fallback is exporting standalone HTML — a decision you want to make while it is still cheap.</div>
+
+<h2><span class="secnum">9</span>Step 6: only now, real content and polish</h2>
+
+<p>Pour the real recipes in through the chat, then do the design pass. This ordering is economics, not asceticism: content added into a proven structure is never wasted; content added before the structure is proven might be. Expect the content pass to expose renderer decisions — handle them as rules ("hide empty sections", "clamp previews to two lines"), not as content compromises.</p>
+
+<h2><span class="secnum">10</span>Failure modes you will actually meet</h2>
+
+<table>
+  <tr><th style="width:36%">Symptom</th><th>What is happening, and the fix</th></tr>
+  <tr><td>Everything renders beautifully on the first try</td><td>Suspicious. Run Step 2's checks; the model optimizes for the visible result, and the file architecture only exists if you demanded and verified it.</td></tr>
+  <tr><td>Screens flooded with placeholder text</td><td>Your own schema echoing back. Empty the sections through chat and set the "empty sections do not render" rule.</td></tr>
+  <tr><td>Works in a demo, fails in real use</td><td>Rendering is not working, and working is not usable. Type full sentences, refresh mid-flow, go back, try the task lazily — the lazy path is where interaction bugs hide.</td></tr>
+  <tr><td>An early instruction silently degrades a few prompts later</td><td>Normal drift. Re-verify critical requirements after unrelated changes, and restate them when touching nearby screens.</td></tr>
+  <tr><td>"Design later" makes the tool unusable now</td><td>Split design debt: polish defers freely; anything the user must read or examine to proceed gets fixed immediately, minimally.</td></tr>
+</table>
+
+<h2><span class="secnum">11</span>Prompt reference card</h2>
+
+<div class="prompt-label">Verify the data layer</div>
+<pre>List the files in the project
+Which file does [item] come from?
+Show me the current contents of [path]</pre>
+
+<div class="prompt-label">Content operations</div>
+<pre>Add a new [entity]: [fields and content]. Create it as
+/data/[entities]/x-08.md following the existing structure.
+
+In all files under /data/[entities]/: [the change]. Keep
+frontmatter and [what must survive] untouched.
+
+Which [entities] have an empty [section] section?</pre>
+
+<div class="prompt-label">Renderer rules worth setting early</div>
+<pre>If a body section of an MD file is empty, it should simply
+not render — no heading, no gap.
+
+The app reads and renders from the /data files. They are the
+single source of truth, not hardcoded content.</pre>
+
+<p style="margin-top:36px; font-size:14px; color:var(--ink-soft); border-top:1px solid var(--line); padding-top:14px;">If you keep only one thing: state the file architecture in the first prompt, verify it with two questions before accepting anything, and from then on treat the chat panel as your content management system. The app is the interface; the files are the truth; the conversation is the runtime.</p>
+
+</main>
+</body>
+</html>
